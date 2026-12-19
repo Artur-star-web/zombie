@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ТИШИНА — Phaser Test</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: #050508;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Courier New', monospace;
+    color: #fff;
+    user-select: none;
+    overflow: hidden;
+  }
+  #hud {
+    display: flex;
+    gap: 14px;
+    font-size: 12px;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+  #hud span { color: #ff6b6b; font-weight: bold; }
+  #game-container {
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(255, 107, 107, 0.15);
+    max-width: 95vw;
+    max-height: 66vh;
+  }
+  #game-container canvas {
+    display: block;
+    image-rendering: pixelated;
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 5, 8, 0.96);
+    z-index: 10;
+    text-align: center;
+    padding: 20px;
+  }
+  #overlay h1 {
+    font-size: 34px;
+    margin: 0 0 8px;
+    color: #ff6b6b;
+    text-shadow: 0 0 30px #ff0000;
+    letter-spacing: 6px;
+  }
+  #overlay p { color: #888; margin: 5px 0; font-size: 13px; }
+  #overlay button {
+    margin: 5px;
+    padding: 11px 30px;
+    font-size: 15px;
+    font-weight: bold;
+    border: none;
+    border-radius: 4px;
+    background: #ff6b6b;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+  }
+  .hidden { display: none !important; }
+  #errorBox {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 0, 0, 0.9);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 4px;
+    font-size: 12px;
+    z-index: 30;
+    max-width: 90vw;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div>X: <span id="px">0</span></div>
+  <div>Y: <span id="py">0</span></div>
+  <div>Phaser: <span id="ver">—</span></div>
+</div>
+
+<div id="game-container"></div>
+
+<div id="errorBox"></div>
+
+<div id="overlay">
+  <h1>PHASER TEST</h1>
+  <p>Проверка движка</p>
+  <p>Управление: стрелки</p>
+  <button id="startBtn">НАЧАТЬ</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+<script>
+const errorBox = document.getElementById('errorBox');
+function showError(msg) {
+  errorBox.textContent = 'Ошибка: ' + msg;
+  errorBox.style.display = 'block';
+  setTimeout(() => { errorBox.style.display = 'none'; }, 8000);
+}
+window.addEventListener('error', e => {
+  showError(e.message);
+  console.error('JS Error:', e);
+});
+
+document.getElementById('ver').textContent = Phaser.VERSION;
+
+const pxEl = document.getElementById('px');
+const pyEl = document.getElementById('py');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+
+class GameScene extends Phaser.Scene {
+  constructor() {
+    super('GameScene');
+  }
+
+  create() {
+    console.log('GameScene create()');
+
+    // Текстура игрока — цветной квадрат
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0x4fc3f7, 1);
+    g.fillRect(0, 0, 32, 32);
+    g.generateTexture('player', 32, 32);
+    g.destroy();
+
+    // Текстура фона — трава
+    const bg = this.make.graphics({ x: 0, y: 0, add: false });
+    bg.fillStyle(0x1a2a1a, 1);
+    bg.fillRect(0, 0, 32, 32);
+    bg.fillStyle(0x2a3a2a, 1);
+    bg.fillRect(8, 8, 4, 4);
+    bg.generateTexture('grass', 32, 32);
+    bg.destroy();
+
+    // Мир
+    this.worldW = 1600;
+    this.worldH = 400;
+
+    // Фон из тайлов
+    for (let y = 0; y < this.worldH / 32; y++) {
+      for (let x = 0; x < this.worldW / 32; x++) {
+        this.add.image(x * 32 + 16, y * 32 + 16, 'grass').setDepth(0);
+      }
+    }
+
+    // Игрок
+    this.player = this.physics.add.sprite(100, this.worldH / 2, 'player');
+    this.player.setDepth(10);
+    this.player.setCollideWorldBounds(true);
+
+    // Камера
+    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
+    this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
+    this.cameras.main.setBackgroundColor('#0a0a14');
+
+    // Управление
+    this.cursors = this.input.keyboard.createCursorKeys();
+
+    console.log('GameScene create() done');
+  }
+
+  update() {
+    const speed = 4;
+    if (this.cursors.left.isDown) this.player.x -= speed;
+    if (this.cursors.right.isDown) this.player.x += speed;
+    if (this.cursors.up.isDown) this.player.y -= speed;
+    if (this.cursors.down.isDown) this.player.y += speed;
+
+    pxEl.textContent = Math.round(this.player.x);
+    pyEl.textContent = Math.round(this.player.y);
+  }
+}
+
+let game = null;
+
+function startGame() {
+  if (game) {
+    game.destroy(true);
+    game = null;
+  }
+
+  const config = {
+    type: Phaser.AUTO,
+    width: 640,
+    height: 400,
+    parent: 'game-container',
+    backgroundColor: '#0a0a14',
+    pixelArt: true,
+    scale: {
+      mode: Phaser.Scale.FIT,
+      autoCenter: Phaser.Scale.CENTER_BOTH
+    },
+    physics: {
+      default: 'arcade',
+      arcade: {
+        gravity: { y: 0 },
+        debug: false
+      }
+    },
+    scene: [GameScene]
+  };
+
+  game = new Phaser.Game(config);
+  console.log('Game created');
+}
+
+startBtn.addEventListener('click', () => {
+  overlay.classList.add('hidden');
+  startGame();
+});
+</script>
+</body>
+</html>
